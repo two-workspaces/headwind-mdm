@@ -197,11 +197,27 @@ fi
 # Which ADMIN_PASSWORD was applied last is noted in the database itself, so a new or swapped
 # database is always secured first, and changing the variable resets the password.
 pw_id=$(printf 'railway:%s' "$ADMIN_PASSWORD" | sha256sum | cut -c1-64)
-applied=
-[ "$(db -c "select to_regclass('railway_template') is not null")" = t ] && \
+applied= setup=
+if [ "$(db -c "select to_regclass('railway_template') is not null")" = t ]; then
   applied=$(db -c "select value from railway_template where key='admin_password'")
+  setup=$(db -c "select value from railway_template where key='setup'")
+fi
 
 if [ -z "$applied" ]; then
+  # A first start that is killed can leave a table whose migration was never recorded, and every
+  # later start would fail on it. "setup = started" is only ever written to an empty database,
+  # and the port has never been open since, so there is nothing in it to lose: begin again.
+  # (Unless a dump was restored over it: more than the sample device or account means real data.)
+  tables=$(db -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r','p','v','m','S')")
+  begin="create table railway_template (key text primary key, value text not null); insert into railway_template values ('setup', 'started');"
+  if [ "$setup" = started ] && [ "$(db -c 'select (select count(*) from devices) > 1 or (select count(*) from users) > 1' 2>/dev/null)" != t ]; then
+    log "the first setup was interrupted: starting it again on an empty database"
+    db -c "set client_min_messages = warning; begin; drop schema public cascade; create schema public; $begin commit"
+  elif [ "$tables" = 0 ]; then
+    db -c "begin; $begin commit"
+  fi || halt_with_notice "The database could not be prepared." \
+    "The Postgres user in SQL_USER must be allowed to create tables in $SQL_BASE. The deploy logs say what Postgres answered."
+
   [ "${INSTALL_LANGUAGE:-en}" = ru ] && lang=ru || lang=en
   rnd() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n' | cut -c1-"$1"; }
   sed -e "s|_ADMIN_EMAIL_|$ADMIN_EMAIL|g; s|_HMDM_VERSION_|$(cat $R/files.version)|g; s|_HMDM_VARIANT_|os|g" \
@@ -214,17 +230,20 @@ if [ -z "$applied" ]; then
 
   log "new database: first start on 127.0.0.1, to replace the default admin password"
   (as_hmdm java "${JAVA_ARGS[@]}" -Dhttp.address=127.0.0.1 org.apache.catalina.startup.Bootstrap start) & CHILD=$!
+  # Tomcat opens the port only after the application has started or given up, so the first
+  # answer is final: 200 means the tables exist, an error means they could not be created.
   ready=
-  for _ in $(seq 240); do
+  for _ in $(seq 300); do
     kill -0 "$CHILD" 2>/dev/null || break
-    if [ "$(db -c "select to_regclass('settings') is not null and to_regclass('users') is not null" 2>/dev/null)" = t ] \
-       && [ "$(db -c 'select count(*) > 0 from settings' 2>/dev/null)" = t ]; then ready=1; break; fi
+    wget -q -T 5 -t 1 -O /dev/null "http://127.0.0.1:$PORT/rest/public/name"; rc=$?
+    [ "$rc" = 8 ] && break
+    # The sample configurations follow in the background, in one transaction
+    if [ "$rc" = 0 ] && [ "$(db -c 'select count(*) > 0 from settings')" = t ]; then ready=1; break; fi
     sleep 2 & wait $!
   done
-  sleep 3 & wait $!
   kill "$CHILD" 2>/dev/null; wait "$CHILD" 2>/dev/null; CHILD=
   [ -n "$ready" ] || halt_with_notice "The first start did not finish." \
-    "Headwind MDM could not create its tables. The deploy logs say why. Restart the service to try again."
+    "Headwind MDM could not create its tables or sample data. The deploy logs say why. Restart the service to try again."
 fi
 
 if [ "$applied" != "$pw_id" ]; then
@@ -238,6 +257,7 @@ create table if not exists railway_template (key text primary key, value text no
 with u as (update users set password = :'hash', passwordreset = false, passwordresettoken = null, authtoken = null,
            lastloginfail = 0 where login = 'admin' returning 1) select count(*) from u;
 insert into railway_template values ('admin_password', :'id') on conflict (key) do update set value = excluded.value;
+update railway_template set value = 'done' where key = 'setup';
 commit;
 SQL
   ); then
