@@ -29,7 +29,7 @@ RUN set -eu; \
     javac --release 11 -d /opt/railway /opt/railway/Notice.java; \
     mkdir -p /usr/local/tomcat/conf/Catalina/localhost; \
     cp /opt/railway/server.xml /opt/railway/logging.properties /usr/local/tomcat/conf/; \
-    cp /opt/hmdm/templates/conf/log4j_template.xml /usr/local/tomcat/conf/log4j-hmdm.xml; \
+    cp /opt/railway/log4j-hmdm.xml /usr/local/tomcat/conf/; \
     sed -i 's|securerandom.source=file:/dev/random|securerandom.source=file:/dev/urandom|' /opt/java/openjdk/conf/security/java.security; \
     chmod 0755 /opt/railway/entrypoint.sh; bash -n /opt/railway/entrypoint.sh; \
     /opt/railway/entrypoint.sh check-defaults; \
