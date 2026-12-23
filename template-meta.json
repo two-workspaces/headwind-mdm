@@ -1,0 +1,7 @@
+{
+  "name": "Headwind MDM",
+  "short_name": "Headwind MDM",
+  "description": "Open-source Android MDM: enrol, configure and lock down phones and tablets",
+  "category": "Other",
+  "image": "https://raw.githubusercontent.com/two-workspaces/headwind-mdm/main/icon.png"
+}

@@ -1,0 +1,158 @@
+{
+  "buckets": {},
+  "services": {
+    "08c03b0c-eeff-41ae-9664-aa2af6d10628": {
+      "icon": "https://raw.githubusercontent.com/two-workspaces/headwind-mdm/main/icon.png",
+      "name": "Headwind MDM",
+      "build": {
+        "dockerfilePath": "Dockerfile"
+      },
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": "/rest/public/name",
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "requiredMountPath": "/data"
+      },
+      "source": {
+        "repo": "https://github.com/two-workspaces/headwind-mdm",
+        "rootDirectory": null
+      },
+      "networking": {
+        "serviceDomains": {
+          "<hasDomain>:8080": {
+            "port": 8080
+          }
+        },
+        "tcpProxies": {}
+      },
+      "volumeMounts": {
+        "c0f9b439-0edd-4c14-8872-9d767a48ec1d": {
+          "mountPath": "/data"
+        }
+      },
+      "variables": {
+        "PORT": {
+          "defaultValue": "8080",
+          "description": "Port Headwind MDM listens on; leave it at 8080.",
+          "isOptional": false
+        },
+        "ADMIN_PASSWORD": {
+          "defaultValue": "${{secret(24, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Password of the account admin (12+ characters), generated at deploy. Change it here and redeploy to reset a lost password.",
+          "isOptional": false
+        },
+        "ADMIN_EMAIL": {
+          "defaultValue": "admin@example.com",
+          "description": "Email of the admin account, used on the first boot; Headwind MDM sends password resets there once SMTP is set.",
+          "isOptional": false
+        },
+        "BASE_DOMAIN": {
+          "defaultValue": "${{RAILWAY_PUBLIC_DOMAIN}}",
+          "description": "Address your devices use, without https://. Set a custom domain here before you enrol the first device.",
+          "isOptional": false
+        },
+        "JWT_SECRET": {
+          "defaultValue": "${{secret(48, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Signs API sign-ins; generated at deploy. Changing it signs API clients out.",
+          "isOptional": false
+        },
+        "ALLOW_DEVICE_UPLOADS": {
+          "defaultValue": "false",
+          "description": "Lets devices upload apps to the server. Such uploads are signed only with a published secret, so leave it false unless you need it.",
+          "isOptional": false
+        },
+        "SQL_HOST": {
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Postgres host on the private network; wired to the bundled Postgres, leave as is.",
+          "isOptional": false
+        },
+        "SQL_PORT": {
+          "defaultValue": "5432",
+          "description": "Postgres port; leave as is.",
+          "isOptional": false
+        },
+        "SQL_BASE": {
+          "defaultValue": "${{Postgres.POSTGRES_DB}}",
+          "description": "Database name; wired to the bundled Postgres, leave as is.",
+          "isOptional": false
+        },
+        "SQL_USER": {
+          "defaultValue": "${{Postgres.POSTGRES_USER}}",
+          "description": "Database user; wired to the bundled Postgres, leave as is.",
+          "isOptional": false
+        },
+        "SQL_PASS": {
+          "defaultValue": "${{Postgres.POSTGRES_PASSWORD}}",
+          "description": "Database password; wired to the bundled Postgres, leave as is.",
+          "isOptional": false
+        },
+        "RAILWAY_HEALTHCHECK_TIMEOUT_SEC": {
+          "defaultValue": "900",
+          "description": "The first boot creates the tables and replaces the default admin password before Headwind MDM answers.",
+          "isOptional": false
+        },
+        "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": {
+          "defaultValue": "20",
+          "description": "Lets the server finish open requests before a redeploy stops it.",
+          "isOptional": false
+        }
+      }
+    },
+    "fca26801-20ae-4654-ae51-1c83b5620e4b": {
+      "icon": "https://devicons.railway.com/i/postgresql.svg",
+      "name": "Postgres",
+      "build": {},
+      "deploy": {
+        "requiredMountPath": "/var/lib/postgresql/data",
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "startCommand": "/bin/sh -c 'm=$(cat /sys/fs/cgroup/memory.max 2>/dev/null); case \"$m\" in \"\"|max) m=8000000000;; esac; sb=$((m / 1048576 / 8)); [ $sb -gt 128 ] && sb=128; [ $sb -lt 32 ] && sb=32; exec docker-entrypoint.sh postgres -c shared_buffers=${sb}MB -c max_wal_size=256MB'"
+      },
+      "source": {
+        "image": "postgres:17.12-alpine"
+      },
+      "networking": {
+        "serviceDomains": {},
+        "tcpProxies": {}
+      },
+      "volumeMounts": {
+        "7f818258-744f-4b69-b255-042da27e23ae": {
+          "mountPath": "/var/lib/postgresql/data"
+        }
+      },
+      "variables": {
+        "POSTGRES_USER": {
+          "defaultValue": "hmdm",
+          "description": "Database user created on the first boot.",
+          "isOptional": false
+        },
+        "POSTGRES_PASSWORD": {
+          "defaultValue": "${{secret(32, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\")}}",
+          "description": "Database password, generated at deploy.",
+          "isOptional": false
+        },
+        "POSTGRES_DB": {
+          "defaultValue": "hmdm",
+          "description": "Database created on the first boot.",
+          "isOptional": false
+        },
+        "PGDATA": {
+          "defaultValue": "/var/lib/postgresql/data/pgdata",
+          "description": "Data directory: a folder inside the volume (the volume root holds lost+found).",
+          "isOptional": false
+        },
+        "DATABASE_URL": {
+          "defaultValue": "postgresql://${{POSTGRES_USER}}:${{POSTGRES_PASSWORD}}@${{RAILWAY_PRIVATE_DOMAIN}}:5432/${{POSTGRES_DB}}",
+          "description": "Connection string on the private network, for your own tools.",
+          "isOptional": false
+        },
+        "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": {
+          "defaultValue": "60",
+          "description": "Lets Postgres shut down cleanly on a redeploy.",
+          "isOptional": false
+        }
+      }
+    }
+  }
+}
