@@ -4,5 +4,6 @@
   "description": "Open-source Android MDM: enrol, configure and lock down phones and tablets",
   "category": "Other",
   "image": "https://raw.githubusercontent.com/two-workspaces/headwind-mdm/main/icon.png",
-  "id": "82cdf696-bd68-41c3-ba5e-84efe7a402ac"
+  "id": "82cdf696-bd68-41c3-ba5e-84efe7a402ac",
+  "published": true
 }
