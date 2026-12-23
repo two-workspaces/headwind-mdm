@@ -170,12 +170,14 @@ chown hmdm "$T/conf/Catalina/localhost/"* && chmod 600 "$T/conf/Catalina/localho
 find "$DATA" ! -user hmdm -not -path "$DATA/lost+found*" -exec chown -h hmdm {} +
 
 # --- 4. memory --------------------------------------------------------------------------
-if   [ "$limit_mb" -le 700 ];  then heap=176
+small=()
+if   [ "$limit_mb" -le 700 ];  then   # Free plan: simpler compiled code, heap handed back early
+  heap=144; small=(-XX:TieredStopAtLevel=1 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25)
 elif [ "$limit_mb" -le 1300 ]; then heap=448
 else heap=$((limit_mb / 2)); [ "$heap" -gt 1536 ] && heap=1536; fi
 case "${HEAP_MB:-}" in ''|*[!0-9]*) ;; *) heap=$HEAP_MB ;; esac
 export MALLOC_ARENA_MAX=2 CATALINA_PID= HOME=$DATA
-JAVA_ARGS=(-Xms64m "-Xmx${heap}m" -Xss512k -XX:+UseSerialGC -XX:MaxMetaspaceSize=192m
+JAVA_ARGS=(-Xms48m "-Xmx${heap}m" -Xss512k -XX:+UseSerialGC "${small[@]}" -XX:MaxMetaspaceSize=192m
   -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8
   "-Djava.util.logging.config.file=$T/conf/logging.properties"
   -Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager
