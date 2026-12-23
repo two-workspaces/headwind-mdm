@@ -250,11 +250,12 @@ if [ "$applied" != "$pw_id" ]; then
   # The panel sends MD5(password); the server stores SHA1(MD5 + a fixed salt), upper-case hex.
   md5=$(printf %s "$ADMIN_PASSWORD" | md5sum | cut -c1-32 | tr a-f A-F)
   hash=$(printf %s "${md5}5YdSYHyg2U" | sha1sum | cut -c1-40 | tr a-f A-F)
-  if ! done_rows=$(db -v hash="$hash" -v id="$pw_id" 2>&1 <<'SQL'
+  token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')   # a new one ends every open session
+  if ! done_rows=$(db -v hash="$hash" -v id="$pw_id" -v token="$token" 2>&1 <<'SQL'
 set client_min_messages = warning;
 begin;
 create table if not exists railway_template (key text primary key, value text not null);
-with u as (update users set password = :'hash', passwordreset = false, passwordresettoken = null, authtoken = null,
+with u as (update users set password = :'hash', passwordreset = false, passwordresettoken = null, authtoken = :'token',
            lastloginfail = 0 where login = 'admin' returning 1) select count(*) from u;
 insert into railway_template values ('admin_password', :'id') on conflict (key) do update set value = excluded.value;
 update railway_template set value = 'done' where key = 'setup';
